@@ -33,4 +33,4 @@ const html=read('index.html')
     const js=read(f).replace('const file=path=>path;',()=>resolver);
     return '<script>'+js+'</script>';
   });
-fs.writeFileSync(path.join(__dirname,'末日大锄地.html'),html);
+fs.writeFileSync(path.join(__dirname,'mad-roots.html'),html);

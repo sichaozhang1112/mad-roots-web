@@ -22,4 +22,4 @@
 
 - 直接用浏览器打开 `docs/index.html` 即可本地游玩。GitHub Pages 从 `main` 分支的 `/docs` 目录发布。
 - 使用 Node.js 24 运行 `node --test test/*.cjs` 验证规则与模拟对局。
-- 运行 `node pack.cjs` 生成可独立运行的离线文件 `末日大锄地.html`。
+- 运行 `node pack.cjs` 生成可独立运行的离线文件 `mad-roots.html`。
