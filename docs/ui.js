@@ -106,7 +106,7 @@
       (resume?btn('resume','继续游戏<small>第 '+saved.round+' 轮</small>'+art('ui/arrow'),'primary resume'):'')+
       '<div class="links">'+btn('help',icon('book')+'游戏规则')+btn('world',icon('leaf')+'废土图鉴')+'</div>'+
       art('ui/radish','radish')+'</div></section>'+
-      '<footer><span>V1.1.1</span><span>© Peabox Studio</span></footer></main>';
+      '<footer><span>V1.1.0</span><span>© Peabox Studio</span></footer></main>';
   }
   function configure() {
     const {count,solo,colors:order}=setup;
@@ -141,16 +141,12 @@
     const face=p.role?img(roleImage(p.role),'face')+art('ui/ring'+(Game.roles.indexOf(p.role)+1),'ring'):icon(p.bot?'bot':'people');
     return '<div class="avatar" style="--c:'+colors[p.color]+'">'+face+'</div>';
   }
-  function calendar() {
+  function header() {
+    const label='第 '+s.round+' 轮'+(Game.harvests.includes(s.round)?' · 收获季':'');
     // 以实体季节板十个圆心放置回合标记，奇偶轮分居上下两排。
     const position='--x:'+(27.8+(s.round-1)*7.23)+'%;--y:'+(s.round%2?35:65)+'%';
-    return '<div class="calendar" style="'+position+'">'+art('ui/calendar','','季节记录')+'<i></i></div>';
-  }
-  function header() {
-    const dual=s.players.length===2;
-    const label=(dual?'双人局 · ':'')+'第 '+s.round+' 轮'+(Game.harvests.includes(s.round)?' · 收获季':'');
     return '<header class="bar">'+btn('menu',art('logo','','末日大锄地'),'corner')+
-      '<div class="track'+(dual?' dual-label':'')+'" aria-label="'+label+'"><b>'+label+'</b>'+(dual?'':calendar())+'</div>'+tools()+'</header>';
+      '<div class="track" aria-label="'+label+'" style="'+position+'"><b>'+label+'</b><div>'+art('ui/calendar','','季节记录')+'<i></i></div></div>'+tools()+'</header>';
   }
   function draft() {
     const p=me(), isDraft=s.phase==='draft', counts=Game.keepCounts(s);
@@ -213,11 +209,9 @@
   }
   function board(peek=false) {
     const {w,h}=s, mark=peek?[]:highlights();
-    const dual=s.players.length===2;
-    // 双人版图保留顶部地表和两排禁用土壤，游戏坐标仍从第一排可用土壤开始。
-    let body=dual?'<div class="closed-rows"><span>上方两行禁用</span>'+calendar()+'</div>':'';
+    let body='';
     const selected=focus?.moves?.[focus.index];
-    for(let y=dual?0:-1;y<=h;y++) for(let x=-1;x<=w;x++) {
+    for(let y=s.players.length===2?0:-1;y<=h;y++) for(let x=-1;x<=w;x++) {
       if(x<0 || x>=w || y<0 || y>=h) {
         const t=s.plants.find(t=>t.x===x && t.y===y);
         const a=mark.find(a=>a.kind==='plant'?a.x===x && a.y===y:t && a.plant===t.id && ['target','harvest'].includes(a.kind));
@@ -245,7 +239,7 @@
         'cell '+(valid?'lit ':'')+(r?'rooted ':'')+(preview || i===focus?.pair || i===selected?.push?'preview':''),
         'aria-label="'+point(i)+' '+['有毒','普通','肥沃'][c.soil+1]+'土壤'+(stone?' 石头':'')+'"');
     }
-    return '<div class="board '+(dual?'dual':'')+'" style="--cols:'+(w+2)+';--board:url('+file('assets/board/board'+(w===8?4:3)+'.webp')+')">'+body+'</div>';
+    return '<div class="board '+(h===5?'dual':'')+'" style="--cols:'+(w+2)+';--rows:'+(h===5?6:h+2)+';--board:url('+file('assets/board/board'+(w===8?4:3)+'.webp')+')">'+body+'</div>';
   }
   function inspect(t) {
     const st=Field.stats(s,t.id), info=cropInfo[Game.seeds.indexOf(t.name)];
@@ -341,13 +335,6 @@
     }
     app.innerHTML='<div class="game phase-'+s.phase+'">'+header()+content+'</div>';
     if(bot) timer=setTimeout(computer, drafting?260:310);
-    // 从手牌、市场或种子栏切回选格时，别把地图上沿留在屏幕外。
-    const target=app.querySelector('.board .lit');
-    if(target) {
-      const middle=target.closest('.middle');
-      const rect=middle.getBoundingClientRect();
-      if(rect.top<0 || rect.bottom>innerHeight) middle.scrollIntoView({block:'start',behavior:'instant'});
-    }
   }
   function step(a,quick=false) {
     const before=Game.actor(s), last=s.turn;
@@ -435,10 +422,8 @@
         else select.push(i);
         return render();
       }
-      case 'peek':return modal('试验田 · '+s.w+' × '+s.w,
-        '<div class="plot">'+board(true)+'</div>'+
-        (s.players.length===2?'<p>双人局使用季节板下方的 7 × 5 格土壤。</p>':'')+
-        '<p>黄圈为肥土，紫叉为毒土，石头阻挡成长。</p>'+
+      case 'peek':return modal('试验田 · '+s.w+' × '+s.h,
+        '<div class="plot">'+board(true)+'</div><p>黄圈为肥土，紫叉为毒土，石头阻挡成长。</p>'+
         '<h3>座次与角色</h3>'+Game.order(s).map(id=>{const p=s.players[id]; return '<p>'+dot(p)+p.name+'　'+(p.role||'无角色')+'</p>';}).join('')+
         '<h3>市场</h3><div class="gallery">'+Game.market(s).map(a=>img(CARDS[a.name].image)).join('')+'</div>','look');
       case 'menu':return modal('游戏菜单',(persisted?'<p>本局已在浏览器本地自动保存。</p>':'<p>浏览器未允许本地存档，关闭页面会丢失进度。</p>')+btn('close','继续游戏','primary wide')+
