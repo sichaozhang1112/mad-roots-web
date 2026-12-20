@@ -52,7 +52,7 @@
   const point=i=>String.fromCharCode(65+i%s.w)+(1+Math.floor(i/s.w));
   const coord=t=>t.y<0?'上'+(t.x+1):t.y===s.h?'下'+(t.x+1):t.x<0?'左'+(t.y+1):'右'+(t.y+1);
   const dot=p=>'<i class="dot" style="--c:'+colors[p.color]+'"></i>';
-  const gold='<b class="coin">₴</b>';
+  const gold='<span class="coin">'+img(CARDS['一枚银币'].image,'','银币')+'</span>';
   function chime(up=false) {
     if(muted || !window.AudioContext) return;
     audio??=new AudioContext();
@@ -91,16 +91,22 @@
   function landing() {
     home=true; clearTimeout(timer); close();
     const resume=saved && saved.phase!=='over';
-    app.innerHTML='<main class="hero"><div class="scene"></div><div class="dust">'+Array.from({length:24},(_,i)=>'<i style="left:'+((73*i)%99)+'%;top:'+((19*i)%88+6)+'%;animation-delay:-'+(i%9)+'s"></i>').join('')+'</div>'+
+    const mode=(key,title,artwork,selected)=>btn('mode:'+key,
+      art('ui/'+artwork)+'<strong>'+title+'</strong><i class="tick"></i>',
+      selected?'active':'','aria-pressed="'+selected+'"');
+    const numbers=[2,3,4].map(i=>btn('count:'+i,i+' 人',setup.count===i?'active':'','aria-pressed="'+(setup.count===i)+'"')).join('');
+    app.innerHTML='<main class="hero"><div class="scene"></div>'+
       '<header>'+art('studio','studio','PeaBox Studio')+tools()+'</header>'+
       '<section class="titlebox">'+art('logo','logo','末日大锄地 · Mad Roots')+
-      '<div class="lobby">'+(resume?btn('resume',icon('play')+'继续游戏<small>第 '+saved.round+' 轮</small>','primary resume'):'')+
-      '<div class="modes">'+btn('mode:solo',icon('bot')+'人机对战',setup.solo?'active':'')+
-      btn('mode:group',icon('people')+'同屏对战',!setup.solo?'active':'')+'</div>'+
-      '<div class="counts"><b>对局人数</b>'+[2,3,4].map(i=>btn('count:'+i,i+' 人',setup.count===i?'active':'')).join('')+'</div>'+
-      btn('setup',(resume?'新开一局':'开始游戏')+icon('arrow'),resume?'secondary new':'primary start')+
-      '<div class="links">'+btn('help',icon('book')+'游戏规则')+'<i></i>'+btn('world',icon('leaf')+'废土图鉴')+'</div></div></section>'+
-      '<footer><span>V1.0.0</span><span>© Peabox Studio</span></footer></main>';
+      '<div class="lobby'+(resume?' has-save':'')+'"><div class="filing">'+art('ui/serial')+art('ui/stamp')+'</div>'+
+      '<h1>种植竞赛报名表</h1><div class="modes">'+mode('solo','人机对战','robot',setup.solo)+
+      mode('group','同屏对战','team',!setup.solo)+'</div>'+
+      '<div class="counts"><b>参赛人数</b>'+numbers+'</div>'+
+      btn('setup',(resume?'新开一局':'开始游戏')+art('ui/arrow'),resume?'secondary new':'primary start')+
+      (resume?btn('resume','继续游戏<small>第 '+saved.round+' 轮</small>'+art('ui/arrow'),'primary resume'):'')+
+      '<div class="links">'+btn('help',icon('book')+'游戏规则')+btn('world',icon('leaf')+'废土图鉴')+'</div>'+
+      art('ui/radish','radish')+'</div></section>'+
+      '<footer><span>V1.1.0</span><span>© Peabox Studio</span></footer></main>';
   }
   function configure() {
     const {count,solo,colors:order}=setup;
@@ -132,15 +138,15 @@
     modal('废土手册','<nav>'+tabs.map(([k,n])=>btn('ref:'+k,n,k===tab?'on':'')).join('')+'</nav><article>'+inner+'</article>','guide');
   }
   function portrait(p) {
-    return '<div class="avatar" style="--c:'+colors[p.color]+'">'+(p.role?img(roleImage(p.role)):icon(p.bot?'bot':'people'))+'</div>';
+    const face=p.role?img(roleImage(p.role),'face')+art('ui/ring'+(Game.roles.indexOf(p.role)+1),'ring'):icon(p.bot?'bot':'people');
+    return '<div class="avatar" style="--c:'+colors[p.color]+'">'+face+'</div>';
   }
   function header() {
+    const label='第 '+s.round+' 轮'+(Game.harvests.includes(s.round)?' · 收获季':'');
+    // 以实体季节板十个圆心放置回合标记，奇偶轮分居上下两排。
+    const position='--x:'+(27.8+(s.round-1)*7.23)+'%;--y:'+(s.round%2?35:65)+'%';
     return '<header class="bar">'+btn('menu',art('logo','','末日大锄地'),'corner')+
-      '<div class="track"><b>第 '+s.round+' 轮</b>'+Array.from({length:10},(_,i)=>{
-        const r=i+1, k=[1,5,9].includes(r)?'hoe':[3,7].includes(r)?'gear':'';
-        return '<span class="'+(r===s.round?'now ':r<s.round?'past ':'')+(Game.harvests.includes(r)?'season':'')+'">'+r+
-          (k?art(k):Game.harvests.includes(r)?'<em>收</em>':'')+'</span>';
-      }).join('')+'</div>'+tools()+'</header>';
+      '<div class="track" aria-label="'+label+'" style="'+position+'"><b>'+label+'</b><div>'+art('ui/calendar','','季节记录')+'<i></i></div></div>'+tools()+'</header>';
   }
   function draft() {
     const p=me(), isDraft=s.phase==='draft', counts=Game.keepCounts(s);
@@ -153,7 +159,7 @@
       }).join('')+'</div><div class="draftbuttons">'+btn('peek','查看试验田','secondary')+action(keep,'确认保留　'+select.length+' / '+Math.max(...counts)+' '+icon('arrow'),'primary')+'</div></main>';
   }
   function marketView() {
-    return '<section class="market panel"><h3>'+icon('shop')+'流动市场<small>余 '+s.shop.length+' 张</small></h3><div class="offers">'+Game.market(s).map(({name:n,i})=>{
+    return '<section class="market panel"><h3>'+art('ui/robot')+'卡牌市场<small>余 '+s.shop.length+' 张</small></h3><div class="offers">'+Game.market(s).map(({name:n,i})=>{
       const c=CARDS[n], cost=s.turnData?Game.price(s,n):c.cost;
       const enabled=by('buy').some(a=>a.i===i && a.name===n) || by('copy').some(a=>a.name===n);
       return btn('shop:'+i+':'+n,'<div class="tilepic">'+img(c.image)+'<em>'+cost+'</em><span>'+(i<0?'余 '+s.stock[n]:'＃'+(i+1))+'</span></div><strong>'+n+'</strong>',
@@ -185,7 +191,7 @@
   function ownView() {
     const p=me();
     return '<section class="side panel">'+playersView()+resources()+
-      '<h3>'+icon('leaf')+'我的种子'+btn('bin','弃种 '+s.seedBin.length)+'</h3><div class="tray">'+
+      '<h3>'+art('ui/farm')+'我的种子'+btn('bin','弃种 '+s.seedBin.length)+'</h3><div class="tray">'+
       p.seeds.map((n,i)=>btn('plant:'+i,token(n)+'<small>'+n+'</small>',focus?.seed===i?'picked':'','data-tip="'+seedImage(n)+'" '+(by('plant').some(a=>a.i===i)?'':'disabled'))).join('')+
       s.plants.filter(t=>t.owner===p.id).map(t=>{
         const {length,stage}=Field.stats(s,t.id);
@@ -271,7 +277,7 @@
       return '<b>'+(ready.length?(ready[0].stage?'点发光的作物收获':'无成熟作物，可清除一株'):'收获季')+'</b>'+yes(one('done'),'完成收获');
     }
     if(s.phase==='lab') return '<b>翻转肥土或毒土 '+s.flips.length+' / 4</b>'+yes(one('done'),'完成');
-    if(!q) return '<b>'+dot(p)+p.name+' 的回合</b><span>'+(p.seeds.length && !s.plants.some(t=>t.owner===p.id)?'点种子种植，或先打出向日葵':p.hand.length?'点击手牌打出，点击市场牌购买':'可购买卡牌或结束回合')+'</span>';
+    if(!q) return '<b>'+dot(p)+p.name+' 的回合</b><span>'+(p.seeds.length && !s.plants.some(t=>t.owner===p.id)?'点种子种植，或先打出向日葵':p.hand.length?'点手牌出牌，点市场买牌':'可购买卡牌或结束回合')+'</span>';
     if(q.kind==='grow' && !q.shape) return '<b>根系用尽，可用锄头回收自己的根</b>'+skip;
     if(q.kind==='grow') return '<div class="miniRoot">'+rootImg(q,p.id)+'</div><b>'+(by('grow').length?'选择发光格落根':one('plant')?'无落点，可先种下种子':'无落点，可用锄头或放弃')+'</b>'+skip;
     const ask={soil:'选择要改变的土壤',wand:'共鸣魔杖 · 选择土壤',target:'选择发光的作物',song:'选择下一株成长的作物',destroy:'选择可摧毁的根',rotate:'选择对手的根',swap:'选择要交换的根',sprout:'选择发芽的根',copy:'选一张市场行动牌模仿',samples:'交出三种不同的根',remove:'永久移除一张'+(p.discard.length?'弃牌':'手牌'),steal:'选择取得的设备',debt:'选择追债对象'};
@@ -300,9 +306,9 @@
     return '<section class="handbar"><div class="deck">'+art('back')+'<span>牌堆 '+p.deck.length+'</span></div>'+
       '<div class="handtitle"><b>'+label+'</b><small>'+(q?'效果结算中':secret?'请稍候':cards.length+' 张手牌')+'</small></div>'+
       '<div class="hand">'+(secret?'<span>'+s.log.at(-1).text+'</span>':
-      cards.map((n,i)=>btn('hand:'+i,img(CARDS[n].image,'',n),'held',cardTip(n)+(busy?' aria-disabled="true"':''))).join('')||'<small>本回合手牌已用完</small>')+'</div>'+
+      cards.map((n,i)=>btn('hand:'+i,img(CARDS[n].image,'',n)+'<span>'+n+'</span>','held','style="--f:'+school[CARDS[n].faction]+'" '+cardTip(n)+(busy?' aria-disabled="true"':''))).join('')||'<small>本回合手牌已用完</small>')+'</div>'+
       btn('discard',(p.discard.length?img(CARDS[p.discard.at(-1)].image):icon('log'))+'<span>弃牌 '+p.discard.length+'</span>','deck')+
-      (end?btn('end','结束回合 '+icon('arrow'),'primary end'):btn('log','对局记录','secondary end'))+'</section>';
+      (end?btn('end','结束回合 '+art('ui/arrow'),'primary end'):btn('log','对局记录','secondary end'))+'</section>';
   }
   function result() {
     const rows=Game.ranking(s);
@@ -323,11 +329,11 @@
     else if(waiting || (drafting && bot)) content='<main class="handoff">'+portrait(actor())+'<h1>'+actor().name+(bot?' 正在选种':'，轮到你了')+'</h1><p>'+(actor().role||'')+'</p>'+(bot?'':btn('ready','我已接手 '+icon('arrow'),'primary'))+'</main>';
     else if(drafting) content=draft();
     else {
-      content='<main class="table '+(bot?'thinking':'')+'">'+marketView()+'<section class="middle"><div class="note">'+s.log.at(-1).text+'</div><div class="plot">'+board()+'</div><div class="prompt">'+prompt()+'</div></section>'+
+      content='<main class="table '+(bot?'thinking':'')+'">'+marketView()+'<section class="middle"><div class="note">'+(s.phase==='harvest'?art('ui/wheat')+'第 '+s.round+' 轮收获季':s.log.at(-1).text)+'</div><div class="plot">'+board()+'</div><div class="prompt">'+prompt()+'</div></section>'+
         (bot || answering?'<section class="panel side">'+playersView()+'<div class="public">'+(answering?'黑市追债人 · 支付分数或让对方选择一件设备':me().name+' 的行动')+'<p>'+s.log.at(-1).text+'</p></div></section>':ownView())+
         bottom()+'</main>';
     }
-    app.innerHTML='<div class="game">'+header()+content+'</div>';
+    app.innerHTML='<div class="game phase-'+s.phase+'">'+header()+content+'</div>';
     if(bot) timer=setTimeout(computer, drafting?260:310);
   }
   function step(a,quick=false) {

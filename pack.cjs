@@ -4,12 +4,16 @@ const path=require('node:path');
 const root=path.join(__dirname,'docs');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const binary=f=>fs.readFileSync(path.join(root,f)).toString('base64');
-const data=f=>'data:image/webp;base64,'+binary(f);
-const css=read('style.css').replace(/url\((assets\/[\w.]+)\)/g,(_,f)=>'url('+data(f)+')');
+const data=f=>'data:'+(f.endsWith('.woff2')?'font/woff2':'image/webp')+';base64,'+binary(f);
+const styles=new Set();
+const css=read('style.css').replace(/url\((assets\/[\w./]+)\)/g,(_,f)=>{
+  styles.add(f);
+  return 'url('+data(f)+')';
+});
 const library={};
 for(const file of fs.readdirSync(path.join(root,'assets'),{recursive:true})) {
   const name=file.replaceAll('\\','/');
-  if(!name.endsWith('.webp') || /^(waste|paper|board\/soil4?|board\/.*_back)\.webp$/.test(name)) continue;
+  if(!name.endsWith('.webp') || styles.has('assets/'+name)) continue;
   library['assets/'+name]=binary('assets/'+name);
 }
 const resolver=`const pictures=${JSON.stringify(library)};
@@ -23,8 +27,9 @@ const resolver=`const pictures=${JSON.stringify(library)};
   }`;
 const html=read('index.html')
   .replace('href="assets/token5.webp"','href="'+data('assets/token5.webp')+'"')
-  .replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>')
-  .replace(/<script src="([\w.]+)"><\/script>/g,(_,f)=>{
+  .replace(/<link rel="stylesheet" href="style\.css[^"]*">/,()=>'<style>'+css+'</style>')
+  .replace('</head>',()=> '<!-- '+read('assets/ui/OFL.txt')+' -->\n</head>')
+  .replace(/<script src="([\w.]+)(?:\?v=[\d.]+)?"><\/script>/g,(_,f)=>{
     const js=read(f).replace('const file=path=>path;',()=>resolver);
     return '<script>'+js+'</script>';
   });
